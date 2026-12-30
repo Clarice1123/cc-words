@@ -1,4 +1,4 @@
-const version='a6e1f69a7bec',root=new URL('./',self.location.href).href;
+const version='65a2ccd287cf',root=new URL('./',self.location.href).href;
 const prefix='ccwords-'+new URL(root).pathname+'-',key=prefix+version;
 const shell=['','icon-180.png','icon-192.png','icon-512.png','manifest.webmanifest'].map(p=>root+p);
 self.addEventListener('install',e=>e.waitUntil((async()=>{

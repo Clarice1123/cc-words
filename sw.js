@@ -1,25 +1,30 @@
-const v='0d66e9fe5d',prefix='ccwords-'+new URL('./',self.location.href).pathname+'-',key=prefix+v;
-const root=new URL('./',self.location.href).href;
-const urls=['','app.js?v='+v,'style.css?v='+v,'icon-180.png','icon-192.png','icon-512.png','manifest.webmanifest'].map(p=>root+p);
-self.addEventListener('install',event=>event.waitUntil((async()=>{
- const cache=await caches.open(key);
- await Promise.all(urls.map(async url=>{
-  const response=await fetch(url,{credentials:'same-origin',cache:'default'});
-  if(!response.ok||response.redirected)throw Error('静态资源尚未就绪');
-  if(url===root&&!(await response.clone().text()).includes('app.js?v='+v))throw Error('未取得应用主页');
-  if(url!==root&&response.headers.get('content-type')?.includes('text/html'))throw Error('未取得应用资源');
-  await cache.put(url,response);
- }));await self.skipWaiting()
+const version='40bbb2b73081',root=new URL('./',self.location.href).href;
+const prefix='ccwords-'+new URL(root).pathname+'-',key=prefix+version;
+const shell=['','icon-180.png','icon-192.png','icon-512.png','manifest.webmanifest'].map(p=>root+p);
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+ const c=await caches.open(key);
+ await Promise.all(shell.map(async u=>{
+  let r=await fetch(u);
+  if(u===root&&!(await r.clone().text()).includes('content="'+version+'"'))r=await fetch(root+'?v='+version,{cache:'reload'});
+  if(!r.ok||r.redirected||(u!==root&&r.headers.get('Content-Type')?.includes('text/html')))throw Error('未收到应用资源');
+  if(u===root&&!(await r.clone().text()).includes('content="'+version+'"'))throw Error('版本更新中');
+  await c.put(u,r)
+ }));
+ await self.skipWaiting()
 })()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const x of await caches.keys())if(x.startsWith(prefix)&&x!==key)await caches.delete(x);
  await self.clients.claim()
 })()));
-self.addEventListener('fetch',event=>{
- if(event.request.method!=='GET')return;
- const u=new URL(event.request.url);
+self.addEventListener('fetch',e=>{
+ if(e.request.method!=='GET')return;
+ const u=new URL(e.request.url);
  if(u.origin!==self.location.origin)return;
- const url=event.request.mode==='navigate'&&(u.href===root||u.href===root+'index.html')?root:u.href;
- if(!urls.includes(url))return;
- event.respondWith((async()=>{const c=await caches.open(key);return await c.match(url,{ignoreVary:true})||fetch(event.request)})())
+ let url=u.href;
+ if(e.request.mode==='navigate'&&(u.pathname===new URL(root).pathname||u.pathname===new URL(root).pathname+'index.html')){
+  if(u.search&&u.search!=='?v='+version)return;
+  url=root
+ }
+ if(!shell.includes(url))return;
+ e.respondWith((async()=>await (await caches.open(key)).match(url,{ignoreVary:true})||fetch(e.request))())
 });
